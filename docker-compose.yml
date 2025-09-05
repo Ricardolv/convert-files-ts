@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  libreoffice-converter:
+    build: .
+    container_name: docx-to-pdf-converter
+    volumes:
+      - ./docker-input:/app/input
+      - ./docker-output:/app/output
+    # O container será executado sob demanda via docker run
+    # Não precisa ficar rodando continuamente
+    profiles:
+      - manual
+
+  # Serviço alternativo para desenvolvimento/teste
+  converter-dev:
+    build: .
+    container_name: docx-converter-dev
+    volumes:
+      - ./docker-input:/app/input
+      - ./docker-output:/app/output
+    stdin_open: true
+    tty: true
+    command: /bin/bash

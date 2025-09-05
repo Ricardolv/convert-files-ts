@@ -1,7 +1,21 @@
 import { promises as fs } from 'fs';
 import { createReport } from 'docx-templates';
 import path from 'path';
-import * as libre from 'libreoffice-convert';
+import { DockerConverter } from './docker-converter.js';
+
+// Instância global do conversor Docker
+const dockerConverter = new DockerConverter();
+let isDockerInitialized = false;
+
+/**
+ * Inicializa o conversor Docker uma única vez
+ */
+async function initializeDockerConverter(): Promise<void> {
+  if (!isDockerInitialized) {
+    await dockerConverter.initialize();
+    isDockerInitialized = true;
+  }
+}
 
 /**
  * Interface para os dados que serão inseridos no template
@@ -83,31 +97,31 @@ export async function gerarDocumento(
     await fs.writeFile(docxOutputPath, reportBuffer);
     console.log(`💾 DOCX salvo: ${docxOutputPath}`);
 
-    // Etapa 4: Converter DOCX para PDF usando libreoffice-convert
-    console.log('🔄 Convertendo DOCX para PDF...');
+    // Etapa 4: Converter DOCX para PDF usando Docker + LibreOffice
+    console.log('🔄 Convertendo DOCX para PDF via Docker...');
     
     try {
-         // Converter para PDF (libreoffice-convert usa configurações padrão otimizadas)
-         const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
-             libre.convert(reportBuffer, '.pdf', undefined, (err: any, done: Buffer) => {
-                 if (err) {
-                     reject(err);
-                 } else {
-                     resolve(done);
-                 }
-             });
-         });
+        // Inicializar Docker converter apenas uma vez
+        await initializeDockerConverter();
+        
+        // Mostrar informações do Docker
+        const dockerInfo = await dockerConverter.getDockerInfo();
+        console.log(`🐳 Docker: ${dockerInfo}`);
+        
+        // Converter para PDF usando Docker (agora muito mais rápido)
+        const pdfBuffer = await dockerConverter.convertDocxToPdf(reportBuffer, 'output');
         
         // Salvar o PDF
         const pdfOutputPath: string = path.join(outputDir, 'output.pdf');
         await fs.writeFile(pdfOutputPath, pdfBuffer);
         
         console.log(`📄 PDF gerado com sucesso: ${pdfOutputPath}`);
-        console.log('✅ PDF otimizado para compatibilidade com Windows');
+        console.log('✅ PDF gerado via Docker - totalmente isolado e portável');
+        console.log('🌟 Vantagens: Não requer LibreOffice instalado na máquina host');
         
     } catch (error) {
-        console.error('❌ Erro ao converter para PDF:', error);
-        console.log('💡 Certifique-se de que o LibreOffice está instalado no sistema');
+        console.error('❌ Erro ao converter para PDF via Docker:', error);
+        console.log('💡 Certifique-se de que o Docker está instalado e rodando');
         throw error;
     }
 
@@ -144,6 +158,10 @@ export function validarDados(data: TemplateData): boolean {
 async function exemploDeUso(): Promise<void> {
   console.log('🎯 Executando exemplo de uso...');
   
+  // Inicializar Docker uma única vez no início
+  console.log('⚡ Inicializando Docker (apenas uma vez)...');
+  await initializeDockerConverter();
+  
   // Dados de teste baseados nos placeholders do template
   const dadosTeste: TemplateData = {
     cliente: 'João Silva',
@@ -158,7 +176,8 @@ async function exemploDeUso(): Promise<void> {
   }
   
   try {
-    // Executar o processamento
+    // Executar o processamento (agora muito mais rápido)
+    console.log('🚀 Processando documento (conversão otimizada)...');
     await gerarDocumento(
       './templates/template.docx',
       dadosTeste,
@@ -166,6 +185,26 @@ async function exemploDeUso(): Promise<void> {
     );
     
     console.log('🎉 Exemplo executado com sucesso!');
+    console.log('⚡ Conversões subsequentes serão muito mais rápidas!');
+    
+    // Demonstrar conversão rápida subsequente
+    console.log('\n🔥 Testando segunda conversão (deve ser muito mais rápida)...');
+    const startTime = Date.now();
+    
+    const dadosTeste2: TemplateData = {
+      cliente: 'Maria Santos',
+      contato: 'maria.santos@email.com',
+      empresa: 'Empresa ABC Ltda'
+    };
+    
+    await gerarDocumento(
+      './templates/template.docx',
+      dadosTeste2,
+      './output'
+    );
+    
+    const endTime = Date.now();
+    console.log(`⚡ Segunda conversão concluída em ${endTime - startTime}ms (sem inicialização Docker!)`);
     
   } catch (error) {
     console.error('❌ Erro no exemplo:', error);

@@ -10,7 +10,7 @@ Protótipo completo em TypeScript para processar documentos DOCX com data bindin
 ✅ **Condicionais**: Suporte a `{#if condition}...{/if}`
 ✅ **Funções auxiliares**: formatCurrency, formatDate, upperCase, lowerCase
 ✅ **Gerar DOCX**: Salva o documento preenchido
-✅ **Converter para PDF**: Usa LibreOffice para conversão
+✅ **Converter para PDF**: Usa Docker com LibreOffice para conversão isolada
 ✅ **Código assíncrono**: Usa async/await para operações I/O
 ✅ **Tipagem TypeScript**: Tipos completos para todas as funções
 ✅ **Tratamento de erros**: Try/catch com logs detalhados
@@ -31,12 +31,11 @@ Protótipo completo em TypeScript para processar documentos DOCX com data bindin
 2. **npm** (incluído com Node.js)
    - Verificar instalação: `npm --version`
 
-3. **LibreOffice** (para conversão PDF)
-   - **macOS**: `brew install --cask libreoffice`
-   - **Ubuntu/Debian**: `sudo apt-get install libreoffice`
-   - **CentOS/RHEL**: `sudo yum install libreoffice`
-   - **Windows**: Download do site oficial
-   - Verificar instalação: `soffice --version`
+3. **Docker** (para conversão PDF isolada)
+   - **macOS**: Docker Desktop - https://www.docker.com/products/docker-desktop
+   - **Linux**: `sudo apt-get install docker.io` ou `sudo yum install docker`
+   - **Windows**: Docker Desktop - https://www.docker.com/products/docker-desktop
+   - Verificar instalação: `docker --version`
 
 4. **Git** (para controle de versão)
    - Verificar instalação: `git --version`
@@ -54,18 +53,17 @@ cd convert-files-ts
 npm install
 ```
 
-### 3. Verificar Instalação do LibreOffice
+### 3. Configurar Docker para Conversão PDF
 ```bash
-# Verificar se o LibreOffice está instalado
-soffice --version
+# Verificar se o Docker está instalado e rodando
+docker --version
+docker info
 
-# Se não estiver instalado:
-# macOS:
-brew install --cask libreoffice
+# Construir a imagem Docker para conversão
+docker build -t docx-to-pdf-converter .
 
-# Ubuntu/Debian:
-sudo apt-get update
-sudo apt-get install libreoffice
+# Ou usar docker-compose (opcional)
+docker-compose build
 ```
 
 ### 4. Compilar o Projeto
@@ -84,9 +82,9 @@ npm run dev
 - **`docx-templates`** (^4.11.5): Biblioteca para data binding em documentos DOCX
   - Permite inserir dados dinâmicos em templates
   - Suporte a loops, condicionais e funções auxiliares
-- **`libreoffice-convert`** (^1.6.0): Conversão de documentos usando LibreOffice
-  - Converte DOCX para PDF de forma programática
-  - Requer LibreOffice instalado no sistema
+- **Docker**: Conversão de documentos usando LibreOffice em container isolado
+  - Converte DOCX para PDF sem necessidade de LibreOffice local
+  - Totalmente portável e isolado do sistema host
 
 ### Dependências de Desenvolvimento
 - **`@types/node`** (^20.0.0): Tipagens TypeScript para Node.js
@@ -142,13 +140,74 @@ O template deve usar a sintaxe do docx-templates:
 - `upperCase(texto)`: Converte para maiúsculas
 - `lowerCase(texto)`: Converte para minúsculas
 
+## Conversão PDF com Docker
+
+### Vantagens da Solução Docker
+
+✅ **Isolamento completo**: LibreOffice roda em container isolado
+✅ **Sem dependências locais**: Não precisa instalar LibreOffice no host
+✅ **Portabilidade**: Funciona igual em qualquer sistema com Docker
+✅ **Consistência**: Mesma versão do LibreOffice em todos os ambientes
+✅ **Segurança**: Processo de conversão isolado do sistema principal
+✅ **Performance otimizada**: Imagem Docker construída apenas uma vez
+✅ **Conversões rápidas**: Conversões subsequentes são muito mais rápidas
+
+### Comandos Docker Úteis
+
+```bash
+# Construir a imagem
+docker build -t docx-to-pdf-converter .
+
+# Testar conversão manual
+docker run --rm \
+  -v "$(pwd)/input:/app/input" \
+  -v "$(pwd)/output:/app/output" \
+  docx-to-pdf-converter /app/convert.sh "arquivo.docx"
+
+# Usar docker-compose
+docker-compose up --build converter
+
+# Modo desenvolvimento (shell interativo)
+docker-compose run converter-dev
+```
+
+### Estrutura de Arquivos Docker
+
+- `Dockerfile`: Imagem Ubuntu com LibreOffice
+- `docker-compose.yml`: Orquestração dos serviços
+- `docker-input/`: Diretório para arquivos DOCX
+- `docker-output/`: Diretório para PDFs gerados
+
+### Otimização de Performance
+
+A solução foi otimizada para máxima performance:
+
+🚀 **Inicialização única**: A imagem Docker é construída apenas uma vez no início
+⚡ **Conversões rápidas**: Conversões subsequentes não precisam reconstruir a imagem
+📈 **Escalabilidade**: Ideal para processamento em lote de múltiplos documentos
+
+```typescript
+// Exemplo de uso otimizado
+import { DockerConverter } from './src/docker-converter.js';
+
+const converter = new DockerConverter();
+
+// Inicializar apenas uma vez
+await converter.initialize();
+
+// Múltiplas conversões rápidas
+for (const documento of documentos) {
+  await converter.convertDocxToPdf(documento.buffer, documento.nome);
+}
+```
+
 ## Requisitos do Sistema
 
 - **Node.js** 18+ com suporte a módulos ES
-- **LibreOffice** instalado para conversão PDF:
-  - Ubuntu/Debian: `sudo apt-get install libreoffice`
-  - macOS: `brew install --cask libreoffice`
-  - Windows: Download do site oficial
+- **Docker** para conversão PDF isolada:
+  - Instalar Docker Desktop (macOS/Windows)
+  - Ou Docker Engine (Linux)
+  - Verificar: `docker --version`
 
 ## Estrutura do Projeto
 
