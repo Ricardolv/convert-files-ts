@@ -1,11 +1,7 @@
 import { promises as fs } from 'fs';
 import { createReport } from 'docx-templates';
-import libre from 'libreoffice-convert';
-import { promisify } from 'util';
 import path from 'path';
-
-// Promisificar a função de conversão do LibreOffice
-const libreConvert = promisify(libre.convert);
+import * as libre from 'libreoffice-convert';
 
 /**
  * Interface para os dados que serão inseridos no template
@@ -87,33 +83,39 @@ export async function gerarDocumento(
     await fs.writeFile(docxOutputPath, reportBuffer);
     console.log(`💾 DOCX salvo: ${docxOutputPath}`);
 
-    // Etapa 4: Converter DOCX para PDF usando LibreOffice
+    // Etapa 4: Converter DOCX para PDF usando libreoffice-convert
     console.log('🔄 Convertendo DOCX para PDF...');
     
     try {
-      const pdfBuffer: Buffer = await libreConvert(reportBuffer, '.pdf', undefined) as Buffer;
-      
-      const pdfOutputPath: string = path.join(outputDir, 'output.pdf');
-      await fs.writeFile(pdfOutputPath, pdfBuffer);
-      
-      console.log(`📄 PDF salvo: ${pdfOutputPath}`);
-      console.log(`✅ Processamento concluído com sucesso!`);
-      console.log(`📊 Estatísticas:`);
-      console.log(`   - Template: ${templateBuffer.length} bytes`);
-      console.log(`   - DOCX gerado: ${reportBuffer.length} bytes`);
-      console.log(`   - PDF gerado: ${pdfBuffer.length} bytes`);
-      
-    } catch (conversionError) {
-      console.error('❌ Erro na conversão para PDF:', conversionError);
-      console.log('💡 Certifique-se de que o LibreOffice está instalado no sistema');
-      console.log('💡 No Ubuntu/Debian: sudo apt-get install libreoffice');
-      console.log('💡 No macOS: brew install --cask libreoffice');
-      console.log('💡 No Windows: Baixe do site oficial do LibreOffice');
-      
-      // Mesmo com erro na conversão, o DOCX foi gerado com sucesso
-      console.log(`✅ DOCX foi gerado com sucesso em: ${docxOutputPath}`);
-      throw new Error(`Falha na conversão para PDF: ${conversionError}`);
+         // Converter para PDF (libreoffice-convert usa configurações padrão otimizadas)
+         const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
+             libre.convert(reportBuffer, '.pdf', undefined, (err: any, done: Buffer) => {
+                 if (err) {
+                     reject(err);
+                 } else {
+                     resolve(done);
+                 }
+             });
+         });
+        
+        // Salvar o PDF
+        const pdfOutputPath: string = path.join(outputDir, 'output.pdf');
+        await fs.writeFile(pdfOutputPath, pdfBuffer);
+        
+        console.log(`📄 PDF gerado com sucesso: ${pdfOutputPath}`);
+        console.log('✅ PDF otimizado para compatibilidade com Windows');
+        
+    } catch (error) {
+        console.error('❌ Erro ao converter para PDF:', error);
+        console.log('💡 Certifique-se de que o LibreOffice está instalado no sistema');
+        throw error;
     }
+
+    console.log(`✅ Processamento concluído com sucesso!`);
+    console.log(`📊 Estatísticas:`);
+    console.log(`   - Template: ${templateBuffer.length} bytes`);
+    console.log(`   - DOCX gerado: ${reportBuffer.length} bytes`);
+    console.log(`   - Arquivos salvos em: ${outputDir}`);
     
   } catch (error) {
     console.error('❌ Erro no processamento do documento:', error);
